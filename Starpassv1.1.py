@@ -1,82 +1,61 @@
-import random
+"""Generate passwords locally or review basic composition."""
+import argparse
+from getpass import getpass
+import secrets
+import string
+import sys
+import time
 
-print("-" * 35)
-print("STARPASS V1.1".center(35))
-print("-" * 35)
+ALPHABET = string.ascii_letters + string.digits + "!@#$%^&*"
+PUNCTUATION = string.punctuation
+DEFAULT_LENGTH = 24
 
-special_char = "!@#$%^&*()_+-=[]{}|;:',.<>?/"
-char = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890!@#$%^&*"
 
-print("What do you like to perform ?")
-print("1. Password Generator")
-print("2. Strength Checker")
+def generate(length):
+    if not 1 <= length <= 1024:
+        raise ValueError("Enter a length from 1 to 1024.")
+    return "".join(secrets.choice(ALPHABET) for _ in range(length))
 
-choice = int(input("Enter your choice: "))
 
-# ---------------- PASSWORD GENERATOR ----------------
+def review(password):
+    print(f"Length: {len(password)}")
+    print(f"Uppercase: {'yes' if any(c.isupper() for c in password) else 'no'}")
+    print(f"Lowercase: {'yes' if any(c.islower() for c in password) else 'no'}")
+    print(f"Digits: {'yes' if any(c.isdigit() for c in password) else 'no'}")
+    print(f"Punctuation: {'yes' if any(c in PUNCTUATION for c in password) else 'no'}")
+    print("Composition alone cannot measure guessability or detect reused passwords.")
 
-if choice == 1:
 
-    key = int(input("[*] Enter the length of your password: "))
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--generate", type=int, metavar="LENGTH")
+    parser.add_argument("--animate", action="store_true", help="Animate the interactive banner")
+    args = parser.parse_args()
+    try:
+        if args.generate is not None:
+            print(generate(args.generate))
+            return
+        if not sys.stdin.isatty():
+            parser.error("use --generate LENGTH outside an interactive terminal")
+        print("+--------------------------+\n|        * STARPASS *      |\n+--------------------------+")
+        if args.animate and sys.stdout.isatty():
+            for frame in ("*", "**", "***"):
+                print(f"\rReady {frame}", end="", flush=True)
+                time.sleep(0.12)
+            print()
+        choice = input("[1] Generate  [2] Review composition  [Enter] Exit\n> ").strip()
+        if choice == "1":
+            length = input(f"Length [{DEFAULT_LENGTH}]: ").strip()
+            print(generate(int(length) if length else DEFAULT_LENGTH))
+        elif choice == "2":
+            review(getpass("Password: "))
+        elif choice:
+            parser.error("choose 1 or 2")
+    except ValueError as error:
+        parser.error(str(error))
+    except (EOFError, KeyboardInterrupt):
+        parser.exit(130, "\nCancelled.\n")
 
-    password = ""
 
-    for i in range(key):
-        password += random.choice(char)
-
-    print("\n[*] Generated Password:", password)
-
-# ---------------- PASSWORD CHECKER ----------------
-
-elif choice == 2:
-
-    password = input("Enter your password: ")
-
-    upper = False
-    lower = False
-    digit = False
-    special = False
-
-    for i in password:
-
-        if i.isupper():
-            upper = True
-
-        if i.islower():
-            lower = True
-
-        if i.isdigit():
-            digit = True
-
-        if i in special_char:
-            special = True
-
-    # Final decision AFTER the loop
-
-    if len(password) >= 8 and upper and lower and digit and special:
-       print("\n Strong Password!")
-
-    else:
-        print("\n Weak Password!")
-
-        if len(password) < 8:
-            print("[*] Password must be at least 8 characters long.")
-
-        if not upper:
-            print("[*] Password must contain at least one uppercase letter.")
-
-        if not lower:
-            print("[*] Password must contain at least one lowercase letter.")
-
-        if not digit:
-            print("[*] Password must contain at least one digit.")
-
-        if not special:
-            print("[*] Password must contain at least one special character.")
-
-else:
-    print("Invalid Choice!")
-
-print("-" * 35)
-print("THANK YOU!".center(35))
-print("-" * 35)
+if __name__ == "__main__":
+    main()
